@@ -1,0 +1,108 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Global Safety Net default-deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    
+    // Helper Functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    
+    function incoming() {
+      return request.resource.data;
+    }
+    
+    function existing() {
+      return resource.data;
+    }
+    
+    // Validation Helpers
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'photoURL', 'createdAt'])
+        && data.keys().size() == 5
+        && data.uid is string && data.uid.size() <= 128
+        && data.email is string && data.email.size() <= 256
+        && data.displayName is string && data.displayName.size() <= 256
+        && data.photoURL is string && data.photoURL.size() <= 1024
+        && data.createdAt is string && data.createdAt.size() <= 128;
+    }
+    
+    function isValidTask(data) {
+      return data.keys().hasAll(['id', 'title', 'description', 'category', 'deadline', 'priority', 'importanceScore', 'urgencyScore', 'effortScore', 'status', 'roadblocks', 'actionPlan', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id.size() <= 128
+        && data.title is string && data.title.size() <= 512
+        && data.description is string && data.description.size() <= 4096
+        && data.category is string && data.category.size() <= 64
+        && data.deadline is string && data.deadline.size() <= 128
+        && data.priority is string && (data.priority == 'high' || data.priority == 'medium' || data.priority == 'low')
+        && data.importanceScore is int && data.importanceScore >= 1 && data.importanceScore <= 10
+        && data.urgencyScore is int && data.urgencyScore >= 1 && data.urgencyScore <= 10
+        && data.effortScore is int && data.effortScore >= 1 && data.effortScore <= 10
+        && data.status is string && (data.status == 'pending' || data.status == 'in_progress' || data.status == 'completed' || data.status == 'missed')
+        && data.roadblocks is list && data.roadblocks.size() <= 20
+        && data.actionPlan is list && data.actionPlan.size() <= 50
+        && data.createdAt is string && data.createdAt.size() <= 128
+        && data.updatedAt is string && data.updatedAt.size() <= 128;
+    }
+    
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['id', 'role', 'text', 'timestamp'])
+        && data.id is string && data.id.size() <= 128
+        && data.role is string && (data.role == 'user' || data.role == 'model')
+        && data.text is string && data.text.size() <= 8192
+        && data.timestamp is string && data.timestamp.size() <= 128;
+    }
+
+    // Collection: Users
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isEmailVerified() && isValidId(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isEmailVerified() && isValidId(userId) && isValidUser(incoming()) 
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if false; // Profiles are permanent
+    }
+    
+    // Collection: Tasks
+    match /users/{userId}/tasks/{taskId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      
+      allow create: if isOwner(userId) && isEmailVerified() && isValidId(taskId) && isValidTask(incoming());
+        
+      allow update: if isOwner(userId) && isEmailVerified() && isValidId(taskId) && isValidTask(incoming())
+        && incoming().createdAt == existing().createdAt
+        && (
+          incoming().diff(existing()).affectedKeys().hasAny(['title', 'description', 'category', 'deadline', 'priority', 'importanceScore', 'urgencyScore', 'effortScore', 'status', 'roadblocks', 'actionPlan', 'timeAllocated', 'crisisShortcuts', 'updatedAt'])
+        );
+        
+      allow delete: if isOwner(userId) && isEmailVerified();
+    }
+    
+    // Collection: Chat Messages
+    match /users/{userId}/chatMessages/{messageId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      
+      allow create: if isOwner(userId) && isEmailVerified() && isValidId(messageId) && isValidChatMessage(incoming());
+      
+      allow update, delete: if false; // Messages are immutable
+    }
+  }
+}

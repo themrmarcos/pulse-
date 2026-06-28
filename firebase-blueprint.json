@@ -1,0 +1,68 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "The authenticated user profile configuration",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Productivity task managed by the user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "deadline": { "type": "string" },
+        "priority": { "type": "string" },
+        "importanceScore": { "type": "integer" },
+        "urgencyScore": { "type": "integer" },
+        "effortScore": { "type": "integer" },
+        "status": { "type": "string" },
+        "roadblocks": { "type": "array" },
+        "actionPlan": { "type": "array" },
+        "timeAllocated": { "type": "object" },
+        "crisisShortcuts": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "description", "category", "deadline", "priority", "importanceScore", "urgencyScore", "effortScore", "status", "roadblocks", "actionPlan", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Conversation message record with the Pulse Coach Assistant",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "role": { "type": "string" },
+        "text": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "taskId": { "type": "string" }
+      },
+      "required": ["id", "role", "text", "timestamp"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "Registered user metadata profile"
+    },
+    "users/{userId}/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Collection of tasks for a given user profile"
+    },
+    "users/{userId}/chatMessages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Collection of chat history transcripts for coaching sessions"
+    }
+  }
+}
